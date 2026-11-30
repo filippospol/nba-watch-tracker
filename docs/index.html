@@ -291,6 +291,69 @@
     .daypanel .game{grid-template-columns:64px minmax(0,1fr) auto 46px}
   }
 
+  /* ===== Phone & touch devices =====================================================
+     The layout is mouse-first: every affordance above is :hover-gated, which never
+     fires on a finger. These rules are scoped to (pointer:coarse) so the desktop
+     layout is untouched, and they fix the three things touch users actually hit:
+     iOS zoom, targets that are too small, and the total absence of press feedback. */
+
+  /* The browser's default tap flash is bright blue; the :active states below carry
+     the feedback instead, on-brand. (This property inherits, so html covers all.) */
+  html{-webkit-tap-highlight-color:transparent}
+  /* In the installed PWA, stop the page rubber-banding like a web page. */
+  body{overscroll-behavior-y:contain}
+
+  @media (pointer:coarse){
+    /* iOS Safari force-zooms the viewport whenever a focused field is under 16px,
+       and never zooms back out. Every typable control is 16px on touch. */
+    select,input[type=text],input[type=email],input[type=password],
+    .filters select,.filters input,.authbar input,
+    .logincard input[type=email],.logincard input[type=password],.logincard input[type=text]{font-size:16px}
+
+    /* 44px is the minimum comfortable target on both iOS and Android. */
+    .filters select,.filters input{min-height:44px; padding:6px 10px}
+    .seg button,.switch{min-height:44px; display:inline-flex; align-items:center}
+    .months button{padding:12px 0}
+    .game .match .watch{padding:7px 9px}   /* the NBA.com pill is only 15px tall otherwise */
+
+    /* Press feedback, since :hover never happens here. */
+    .game:active{background:var(--hover)}
+    .game:active .box{border-color:var(--fg)}
+    a.match:active .watch{color:#fff; background:var(--accent); border-color:var(--accent)}
+    .days button:active,.months button:active,.tabs button:active,.cell:active{background:var(--hover)}
+    .daynav:active{color:var(--accent)}
+  }
+
+  /* Filters collapse behind one button on phones: unfiltered, they push the first
+     game well below the fold. Opens automatically whenever a filter is actually on. */
+  .filtoggle{display:none}
+  @media (pointer:coarse) and (max-width:480px), (pointer:coarse) and (max-height:500px){
+    .filtoggle{display:inline-flex; align-items:center; gap:8px; min-height:44px; border:0; padding:0;
+      margin:12px 0 0; color:var(--muted); font-size:12px}
+    .filtoggle .arr{display:inline-block; transition:transform .15s ease}
+    .filterbar.open .filtoggle .arr{transform:rotate(90deg)}
+    .filtoggle .fcount{display:inline-flex; align-items:center; justify-content:center; min-width:16px;
+      height:16px; padding:0 4px; background:var(--accent); color:#fff; font-size:10px; font-weight:700}
+    .filterbar:not(.open) .filters{display:none}
+    .filterbar.open .filters{margin-top:10px}
+  }
+  @media (prefers-reduced-motion:reduce){ .filtoggle .arr{transition:none} }
+
+  /* Landscape phones have almost no vertical room: measured on a 852x393 screen, the
+     header stack filled it completely and NO games were visible before scrolling.
+     Drop the marketing copy and shrink the mast so the list is actually on screen. */
+  @media (max-height:500px) and (pointer:coarse){
+    .tagline,.kicker,.status{display:none}
+    .topbar{padding:6px 0}
+    .brand .logo{width:30px; height:30px}
+    .brand{gap:9px}
+    h1{font-size:17px}
+    .tabs{margin-top:8px}
+    .months{margin-top:8px}
+    .days button{padding:3px 8px 4px}
+    .dayhead{padding:8px 0 4px}
+  }
+
 </style>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -3063,14 +3126,24 @@ function renderList(){
     +`<optgroup label="Eastern Conference">${TEAMS.filter(t=>EAST.has(t)).map(opt).join("")}</optgroup>`
     +`<optgroup label="Western Conference">${TEAMS.filter(t=>!EAST.has(t)).map(opt).join("")}</optgroup>`;
   const seg=["all","watched","unwatched"].map(x=>`<button data-w="${x}" class="${state.wfilter===x?"on":""}">${x[0].toUpperCase()+x.slice(1)}</button>`).join("");
-  const filters=`<div class="filters">
+  // On phones the filter row is collapsed behind one button (see .filterbar CSS):
+  // it is secondary, and expanded it pushes the first game below the fold. It opens
+  // itself whenever a filter is actually narrowing the list, so nothing hides silently.
+  const fActive=(state.wfilter!=="all"?1:0)+(state.team?1:0)+(state.search?1:0);
+  const fOpen=!!state.filtersOpen || fActive>0;
+  const filters=`<div class="filterbar${fOpen?" open":""}">
+    <button class="filtoggle" id="f-toggle" type="button" aria-expanded="${fOpen}" aria-controls="f-panel">
+      <span class="arr" aria-hidden="true">&#9656;</span>Filters${fActive?`<span class="fcount">${fActive}</span>`:""}
+    </button>
+    <div class="filters" id="f-panel">
       <span class="seg">${seg}</span>
       <select id="f-team" aria-label="Team">${teamOpts}</select>
       <button class="switch" id="f-spoil" type="button" role="switch" aria-checked="${state.hideScores}"><span class="trk"></span>Hide scores</button>
       <button class="switch" id="f-hype" type="button" role="switch" aria-checked="${state.showHype}" title="Show a spoiler-light excitement meter on finished games — how good a watch, never who won"><span class="trk"></span>Hype meter</button>
       <span class="grow"></span>
       <input type="text" id="f-s" placeholder="Find a team" aria-label="Find a team" value="${state.search.replace(/"/g,"&quot;")}">
-    </div>`;
+    </div>
+  </div>`;
 
   const lastKey=lastPlayedKey(groups);           // latest LOCAL day with a final — picks the opening month
   _latestMonth = lastKey ? lastKey.slice(0,7) : null;   // for the "Latest" button
@@ -3139,6 +3212,8 @@ function renderList(){
   v.querySelectorAll(".months button").forEach(b=>b.onclick=()=>{ state.month=b.dataset.m; state.day=null; render(); });
   v.querySelectorAll(".days button").forEach(b=>b.onclick=()=>{ state.day=b.dataset.d||null; render(); });
   v.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{ state.wfilter=b.dataset.w; render(); });
+  const ft=v.querySelector("#f-toggle");
+  if(ft) ft.onclick=()=>{ state.filtersOpen=!state.filtersOpen; render(); };
   v.querySelector("#f-team").onchange=e=>{ state.team=e.target.value; state.day=null; render(); };
   const clr=v.querySelector("#f-clearteam"); if(clr) clr.onclick=()=>{ state.team=""; render(); };
   const jt=v.querySelector("#f-today"); if(jt) jt.onclick=jumpToToday;
