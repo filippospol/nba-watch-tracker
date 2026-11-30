@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Compute a spoiler-safe "Excitement Index" for finished NBA games and write it to
+"""STATUS: LIVE — the ONLY excitement scorer in use. Run by
+.github/workflows/excitement.yml (morning backstop) and .github/workflows/live-watch.yml
+(rates games as they go final). excitement_v0.py / v1.py / v2.py are ARCHIVED previous
+versions — don't run or edit those.
+
+Compute a spoiler-safe "Excitement Index" for finished NBA games and write it to
 ``ratings.json`` for the app to read.
 
 The index (0-100) answers one question for a user deciding how to spend their night:
@@ -36,6 +41,12 @@ is the *internals*, following the game-excitement literature:
 
 Everything stays spoiler-safe: only the index number and a tier label (Skip / Worth it
 / Great / Must-watch) are written. No scores, no winner, no margin.
+
+Version history: ``excitement_v0.py`` (win-probability only), ``excitement_v1.py`` (first
+three-pillar scoring) and ``excitement_v2.py`` (this scoring when it shipped) are frozen,
+non-running snapshots kept for comparison. THIS file is the only live scorer; its scoring
+logic still matches ``excitement_v2.py`` exactly (the two now differ only in this header),
+so a future change to the maths here will stand out when compared against v2.
 
 Endpoint (public, undocumented, can change):
   summary: .../basketball/nba/summary?event=<id>   -> winprobability[], plays[], boxscore, ...

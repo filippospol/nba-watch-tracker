@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Frozen copy of the *previous* Excitement Index scoring (pre-rebalance).
+"""STATUS: ARCHIVED — previous version kept in storage for comparison. NOT run and NOT
+imported by any live code or workflow. The scorer in use is excitement.py.
+
+Frozen copy of the *previous* Excitement Index scoring (pre-rebalance).
 
 This is kept only so the old and new scores can be compared side by side; the
 live scoring lives in ``excitement.py``. The difference is the weighting:

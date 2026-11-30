@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Fast, incremental score update for the live watcher.
+"""STATUS: LIVE — run every few minutes through each game night by
+.github/workflows/live-watch.yml. This is the live score updater in use.
+
+Fast, incremental score update for the live watcher.
 
 Unlike ``fetch_schedule.py`` (which rebuilds the whole season), this only looks
 at the current NBA night, merges any new FINAL scores into the existing

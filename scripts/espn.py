@@ -1,4 +1,7 @@
 """
+STATUS: LIVE — shared helper library. Imported by excitement.py, fetch_schedule.py,
+live_update.py and build_logos.py. Not run on its own and nothing schedules it directly.
+
 Helper functions to scrape data from ESPN.com
 
 * teams  — ``.../basketball/nba/teams``            (team list + logo URLs)

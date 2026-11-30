@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Generate ``schedule.json`` from ESPN's public scoreboard feed.
+"""STATUS: LIVE — run each morning by .github/workflows/schedule.yml (full-season
+rebuild), and imported by live_update.py for its helper functions. This is the schedule
+builder in use.
+
+Generate ``schedule.json`` from ESPN's public scoreboard feed.
 
 Output matches the app's embedded ``SEED``: a JSON array of
 ``["YYYY-MM-DD HH:MM", away, home]`` where the timestamp is US Eastern wall

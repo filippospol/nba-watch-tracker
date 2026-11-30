@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Generate ``logos.json`` from ESPN's public team feed, and optionally save the
+"""STATUS: LIVE — run by .github/workflows/logos.yml (monthly, and on demand) to refresh
+the team logos. This is the logo generator in use.
+
+Generate ``logos.json`` from ESPN's public team feed, and optionally save the
 logo images into the site so the app can serve them itself.
 
 Each ESPN team is matched to the app's tricode by full name (so

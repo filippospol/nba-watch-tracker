@@ -1,5 +1,20 @@
 #!/usr/bin/env python3
-"""Compute a spoiler-safe "Excitement Index" for finished NBA games and write it to
+"""STATUS: ARCHIVED — frozen snapshot of the CURRENT live scoring. DO NOT EDIT, DO NOT
+RUN; use ``excitement.py`` instead.
+
+This file is a byte-for-byte copy of the scoring that is now LIVE in ``excitement.py``:
+v2 is the revision that became the production scorer. It sits beside ``excitement_v0.py``
+(the original win-probability-only scoring) and ``excitement_v1.py`` (the first three-pillar
+version) only as a labelled point in the version history, so the live scorer can be diffed
+against the v0 -> v1 -> v2 lineage without digging through git. Nothing imports it and no
+GitHub Action calls it; the nightly watcher and all backstops run ``excitement.py``.
+
+If you need to change the scoring, edit ``excitement.py``. This copy is intentionally stale,
+so a diff of ``excitement.py`` against it shows exactly what has moved since v2 shipped.
+
+--- original design notes below (kept verbatim; identical to excitement.py when v2 shipped) ---
+
+Compute a spoiler-safe "Excitement Index" for finished NBA games and write it to
 ``ratings.json`` for the app to read.
 
 The index (0-100) answers one question for a user deciding how to spend their night:

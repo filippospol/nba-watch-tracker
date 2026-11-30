@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Compute a spoiler-safe "Excitement Index" for finished NBA games from ESPN's
+"""STATUS: ARCHIVED — previous version (the first three-pillar scoring) kept in storage
+for comparison. NOT run and NOT imported by any live code or workflow. The scorer in use
+is excitement.py.
+
+Compute a spoiler-safe "Excitement Index" for finished NBA games from ESPN's
 win-probability feed, and write it to ``ratings.json`` for the app to read.
 
 The index (0-100) answers one question for a user deciding how to spend their night:
