@@ -3,7 +3,7 @@
    - Cache-first for static assets (logos, icon, fonts) — instant, offline-friendly.
    - Supabase (accounts/sync) is never cached.
    Bump VERSION to force every client onto a fresh cache. */
-const VERSION = 'v3';
+const VERSION = 'v4';
 const CACHE = 'nba-wt-' + VERSION;
 
 // Minimal app shell precached on install (the rest fills in as it's used).

@@ -1,0 +1,6 @@
+# NBA Watch Tracker
+# Everything here is public and crawlable.
+User-agent: *
+Allow: /
+
+Sitemap: https://filippospol.github.io/nba-watch-tracker/sitemap.xml
