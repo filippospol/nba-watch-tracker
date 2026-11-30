@@ -84,6 +84,15 @@
   .days button.on .dw,.days button.on .dc{color:var(--fg)}
   .days button.today .dn::after{content:""; display:block; width:5px; height:5px; background:var(--accent2); margin:3px auto 0}
   .days button:hover{background:var(--hover)}
+  /* Chevron arrows that scroll the day strip smoothly (a pointer convenience; the day buttons stay the real controls) */
+  .days-wrap{position:relative}
+  .days-wrap .daynav{position:absolute; top:0; bottom:0; width:40px; display:none; align-items:center; border:0; padding:0; margin:0; cursor:pointer; color:var(--fg); z-index:2; -webkit-tap-highlight-color:transparent}
+  .days-wrap.can-prev .daynav.prev{display:flex}
+  .days-wrap.can-next .daynav.next{display:flex}
+  .days-wrap .daynav.prev{left:0; justify-content:flex-start; background:linear-gradient(to right, var(--bg) 45%, transparent)}
+  .days-wrap .daynav.next{right:0; justify-content:flex-end; background:linear-gradient(to left, var(--bg) 45%, transparent)}
+  .days-wrap .daynav svg{width:22px; height:22px; stroke:currentColor; stroke-width:2.2; fill:none; stroke-linecap:round; stroke-linejoin:round}
+  .days-wrap .daynav:hover{color:var(--accent); border:0}
 
   /* filters */
   .filters{display:flex; flex-wrap:wrap; gap:14px; align-items:center; margin:12px 0 0; font-size:12px; color:var(--muted)}
@@ -3099,7 +3108,8 @@ function renderList(){
         + dayKeys.map(k=>{ const gs=groups.get(k);
             const cls=[k===state.day?"on":"", k===todayK?"today":"", k<todayK?"past":""].join(" ").trim();
             return `<button data-d="${k}" class="${cls}"><span class="dw">${weekday(gs[0].ms,tz)}</span><span class="dn">${+k.slice(8)}</span><span class="dc">${gs.length}</span></button>`; }).join("");
-      top = `<div class="months">${months}</div><div class="days">${days}</div>` + filters;
+      const dayNav=`<button class="daynav prev" type="button" tabindex="-1" aria-hidden="true" title="Earlier dates"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button class="daynav next" type="button" tabindex="-1" aria-hidden="true" title="Later dates"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>`;
+      top = `<div class="months">${months}</div><div class="days-wrap">${dayNav}<div class="days">${days}</div></div>` + filters;
       listKeys = state.day?[state.day]:dayKeys;
     }
   }
@@ -3226,7 +3236,28 @@ function restoreStrips(v){
   save();
   if(ms) ms.addEventListener("scroll",save,{passive:true});
   if(ds) ds.addEventListener("scroll",save,{passive:true});
+
+  // Chevron arrows: scroll the day strip a page at a time, and show each only while there's more that way.
+  const wrap=v.querySelector(".days-wrap");
+  if(ds && wrap){
+    const step=dir=>{ const by=Math.max(120, Math.round(ds.clientWidth*0.8)); ds.scrollBy({left:dir*by, behavior:"smooth"}); };
+    const prev=wrap.querySelector(".daynav.prev"), next=wrap.querySelector(".daynav.next");
+    if(prev) prev.onclick=()=>step(-1);
+    if(next) next.onclick=()=>step(1);
+    ds.addEventListener("scroll", syncDayNav, {passive:true});
+  }
+  syncDayNav();
 }
+
+/* Toggle the day-strip arrows from the live DOM so one window-resize binding serves every re-render. */
+function syncDayNav(){
+  const wrap=document.querySelector(".days-wrap"), ds=wrap&&wrap.querySelector(".days");
+  if(!wrap||!ds) return;
+  const EP=2, max=ds.scrollWidth-ds.clientWidth;   // epsilon so rounding never leaves a dead arrow
+  wrap.classList.toggle("can-prev", ds.scrollLeft>EP);
+  wrap.classList.toggle("can-next", ds.scrollLeft<max-EP);
+}
+window.addEventListener("resize", syncDayNav, {passive:true});
 
 /* The calendar follows the NBA's own (US Eastern) game days, so a late tip-off still belongs to the
    night it's played in the US — e.g. opening night 20 Oct shows 3 games. Times stay in your time zone. */
