@@ -5,7 +5,9 @@ name: Update NBA Schedule
 # Cup games, postponements) and anything the watcher missed.
 on:
   schedule:
-    - cron: "30 9 * * *"         # 09:30 Greek — after the watcher has finished
+    - cron: "9 9 * * *"          # 09:09 Greek — after the watcher has finished.
+                                 # Odd minute on purpose: GitHub's scheduler is busiest on the
+                                 # hour and half-hour, so :09 is less likely to be delayed.
       timezone: "Europe/Athens"
   workflow_dispatch:
 
