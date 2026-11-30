@@ -111,12 +111,15 @@
   .game .match .at{color:var(--faint); padding:0 5px}
   .game .match .home{font-weight:500}
   /* the matchup itself links to the game on NBA.com (League Pass) */
-  a.match{text-decoration:none; color:inherit; -webkit-tap-highlight-color:transparent}
-  a.match:hover .tm,a.match:focus-visible .tm{text-decoration:underline; text-underline-offset:2px}
-  a.match:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+  .match{color:inherit}
+  /* The NBA.com link is now ONLY this small pill, not the whole matchup, so clicking a
+     team name opens the watch chooser (the primary action) instead of leaving the app. */
+  .watch{text-decoration:none; -webkit-tap-highlight-color:transparent; display:inline-flex; align-items:center; gap:3px}
   .game .match .watch{font-size:10px; font-weight:700; line-height:1; letter-spacing:.02em; text-transform:uppercase;
     color:var(--muted); border:1.4px solid var(--rule-strong); padding:2px 4px 1px; margin-left:2px; white-space:nowrap}
-  a.match:hover .watch,a.match:focus-visible .watch{color:#fff; background:var(--accent); border-color:var(--accent)}
+  .watch .ext{font-size:9px; font-weight:400}
+  .watch:hover,.watch:focus-visible{color:#fff; background:var(--accent); border-color:var(--accent)}
+  .watch:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
   .box{width:20px; height:20px; border:1.6px solid var(--faint); display:inline-block; justify-self:center; position:relative; box-sizing:border-box; transition:background-color .15s ease, border-color .15s ease}
   .game:hover .box{border-color:var(--fg)}
   .game.watched{background:var(--accent-weak); box-shadow:inset 3px 0 0 var(--accent)}
@@ -125,7 +128,8 @@
   /* tick + optional "C" (condensed) badge; fixed-width column keeps ticks aligned */
   .game{position:relative}
   .mark{display:inline-flex; align-items:center; justify-content:flex-end; gap:6px; justify-self:end}
-  .ctag{display:none; font-size:10px; font-weight:700; line-height:1; color:var(--accent); border:1.4px solid var(--accent); padding:2px 3px 1px; letter-spacing:.02em}
+  .ctag{display:none; color:var(--accent); border:1.4px solid var(--accent); padding:2px 3px; line-height:0}
+  .ctag svg{width:11px; height:11px; display:block}
   .game.condensed .ctag, .ctag.show{display:inline-block}
   /* Full / Condensed chooser that opens on the tapped row */
   .game.choosing{background:var(--hover)}
@@ -319,7 +323,7 @@
     /* Press feedback, since :hover never happens here. */
     .game:active{background:var(--hover)}
     .game:active .box{border-color:var(--fg)}
-    a.match:active .watch{color:#fff; background:var(--accent); border-color:var(--accent)}
+    .watch:active{color:#fff; background:var(--accent); border-color:var(--accent)}
     .days button:active,.months button:active,.tabs button:active,.cell:active{background:var(--hover)}
     .daynav:active{color:var(--accent)}
   }
@@ -418,7 +422,7 @@
     transition:opacity .2s ease, transform .2s ease}
   .jumplatest.show{opacity:1; transform:translateX(-50%); pointer-events:auto}
   .jumplatest:hover{filter:brightness(1.06)}
-  .jumplatest .arr{font-size:12px; line-height:1}
+  .jumplatest .live{width:7px; height:7px; border-radius:50%; background:#fff; flex:none}
   @media (prefers-reduced-motion: reduce){ .jumplatest{transition:none} }
   .brand .kicker::before{display:none}
   .topright{display:flex; align-items:flex-start; gap:12px}
@@ -509,7 +513,7 @@
     <div id="logincontent"></div>
   </div>
 </div>
-<button class="jumplatest" id="tolatest" type="button" aria-label="Go to the latest games"><span class="arr" aria-hidden="true">&uarr;</span> Latest games</button>
+<button class="jumplatest" id="tolatest" type="button" aria-label="Go to the latest games"><span class="live" aria-hidden="true"></span> Latest games</button>
 <div class="fabs">
   <button class="fab" id="totop" type="button" aria-label="Back to top">&uarr; Top</button>
 </div>
@@ -2992,15 +2996,16 @@ function gameRow(g,now,opts){
   const ph=phase(g,now);
   const st=ph==="final"?`<span class="st">Final</span>`:ph==="live"?`<span class="st live">Live</span>`:"";
   const wu=watchUrl(g,ph);
-  const matchInner=`<span class="tm">${logo(g.away)}${short(g.away)}</span><span class="at">@</span><span class="tm home">${logo(g.home)}${short(g.home)}</span>${wu?`<span class="watch" aria-hidden="true">${ph==="upcoming"?"NBA.com":"Watch"}</span>`:""}`;
-  const match=wu
-    ? `<a class="match watchlink" href="${wu}" target="_blank" rel="noopener noreferrer" title="${ph==="upcoming"?"Open on NBA.com":"Watch on NBA.com League Pass"}">${matchInner}</a>`
-    : `<span class="match">${matchInner}</span>`;
+  const wtitle=ph==="upcoming"?"Open on NBA.com":"Watch on NBA.com League Pass";
+  // The matchup is a plain span (clicking it opens the chooser); only this pill links out.
+  const watchPill=wu?`<a class="watch watchlink" href="${wu}" target="_blank" rel="noopener noreferrer" title="${wtitle}" aria-label="${wtitle}">${ph==="upcoming"?"NBA.com":"Watch"}<span class="ext" aria-hidden="true">&#8599;</span></a>`:"";
+  const matchInner=`<span class="tm">${logo(g.away)}${short(g.away)}</span><span class="at">@</span><span class="tm home">${logo(g.home)}${short(g.home)}</span>${watchPill}`;
+  const match=`<span class="match">${matchInner}</span>`;
   return `<div class="game${on?" watched":""}${c?" condensed":""}${ph==="final"?" done":""}" data-id="${g.id}" tabindex="0" role="checkbox" aria-checked="${on}">
     <span class="time">${timeLabel(g.ms,state.region)}${opts.usDay?`<span class="ld${dateKey(g.ms,state.region)!==opts.usDay?" next":""}">${localDateLabel(g.ms,state.region)}</span>`:""}${st}</span>
     ${match}
     <span class="scorewrap">${hypeHtml(g,ph,true)}${scoreCell(g,ph)}</span>
-    <span class="mark" title="${markTitle(on,c)}"><span class="ctag" aria-hidden="true">C</span><span class="box" aria-hidden="true"></span></span>
+    <span class="mark" title="${markTitle(on,c)}"><span class="ctag" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 5l9 7-9 7zM13 5l7 7-7 7z"/></svg></span><span class="box" aria-hidden="true"></span></span>
   </div>`;
 }
 const NOWLINE=`<div class="nowline" role="separator">Now</div>`;
@@ -3696,20 +3701,27 @@ function updatePreseasonTab(){
 /* ---------- theme: light / dark toggle (top-right), with matching logo ---------- */
 const SUN_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5 5l1.4 1.4M17.6 17.6 19 19M19 5l-1.4 1.4M6.4 17.6 5 19"/></svg>';
 const MOON_SVG='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>';
+// Auto = follow the device: a circle half-filled, the usual system-theme glyph.
+const AUTO_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.2"/><path d="M12 3.8a8.2 8.2 0 0 1 0 16.4z" fill="currentColor" stroke="none"/></svg>';
 function effectiveTheme(){
   const f=document.documentElement.getAttribute("data-theme");
   if(f==="light"||f==="dark") return f;
   return (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
 }
 function updateThemeUI(){
-  const t=effectiveTheme();
   /* logos are a single transparent mark now (no swap); favicon stays the dark tile (set in <head>) */
-  const btn=document.getElementById("themebtn"); if(btn) btn.innerHTML = (t==="dark" ? SUN_SVG : MOON_SVG);
+  const btn=document.getElementById("themebtn"); if(!btn) return;
+  const set=document.documentElement.getAttribute("data-theme")||"";   // "" = follow device
+  btn.innerHTML = set==="light" ? SUN_SVG : set==="dark" ? MOON_SVG : AUTO_SVG;
+  const cur  = set==="light" ? "Light" : set==="dark" ? "Dark" : "Auto (device)";
+  const next = set==="" ? "Light" : set==="light" ? "Dark" : "Auto";
+  btn.title = "Theme: "+cur+" \u2014 tap for "+next;
+  btn.setAttribute("aria-label","Theme: "+cur+". Tap to switch to "+next+".");
 }
-function applyTheme(t){
+function applyTheme(t){   // t is "light", "dark", or "" (follow the device)
   const root=document.documentElement;
   root.classList.add("theme-anim");                 // enable smooth colour transitions just for the switch
-  root.setAttribute("data-theme",t);
+  if(t==="light"||t==="dark") root.setAttribute("data-theme",t); else root.removeAttribute("data-theme");
   store.set("nba_theme",t); updateThemeUI(); prefsChanged();
   clearTimeout(applyTheme._t);
   applyTheme._t=setTimeout(()=>root.classList.remove("theme-anim"),340);
@@ -3719,7 +3731,8 @@ function initTheme(){
   if(saved==="light"||saved==="dark") document.documentElement.setAttribute("data-theme",saved);
   updateThemeUI();
   const btn=document.getElementById("themebtn");
-  if(btn) btn.onclick=()=>applyTheme(effectiveTheme()==="dark"?"light":"dark");
+  // Cycle auto -> light -> dark -> auto, so you can always get back to following the device.
+  if(btn) btn.onclick=()=>{ const cur=document.documentElement.getAttribute("data-theme")||""; applyTheme(cur===""?"light":cur==="light"?"dark":""); };
   if(window.matchMedia){ try{ matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>{ if(!document.documentElement.getAttribute("data-theme")) updateThemeUI(); }); }catch(e){} }
 }
 
