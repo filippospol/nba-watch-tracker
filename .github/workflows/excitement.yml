@@ -9,7 +9,9 @@ name: Update Excitement Ratings
 # re-rate the whole season from scratch — e.g. after a scoring-methodology change.
 on:
   schedule:
-    - cron: "30 5 * * *"         # 09:50 Greek — just after the schedule backstop
+    - cron: "29 9 * * *"         # 09:29 Greek — ~20 min after the schedule backstop (09:09),
+                                 # so a rebuilt schedule.json is in place before re-rating.
+                                 # Odd minute avoids GitHub's busy on-the-hour/half-hour slots.
       timezone: "Europe/Athens"
   workflow_dispatch:
     inputs:
