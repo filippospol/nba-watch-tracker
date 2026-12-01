@@ -3,10 +3,19 @@ name: Update Logos
 on:
   workflow_dispatch:
   schedule:
-    - cron: "0 1 1 * *"        # 01:00 UTC on the 1st of each month, as a safety net
+    # 02:17 Greek on the 1st of each month, as a safety net.
+    # Was "0 1 1 * *" (01:00 UTC = 03:00 Greek) — the exact minute the live
+    # watcher starts, so the two could push at the same time. Moved off that
+    # slot, and off the top of the hour, which is GitHub's busiest.
+    - cron: "17 2 1 * *"
+      timezone: "Europe/Athens"
 
 permissions:
   contents: write              # allow the job to commit logos.json and docs/logos back
+
+concurrency:
+  group: logos
+  cancel-in-progress: false
 
 jobs:
   logos:
@@ -28,8 +37,17 @@ jobs:
           git add logos.json docs/logos
           if git diff --cached --quiet; then
             echo "No logo changes."
-          else
-            git commit -m "Update team logos"
-            git pull --rebase
-            git push
+            exit 0
           fi
+          git commit -m "Update team logos"
+          for attempt in 1 2 3 4 5; do
+            if git push; then
+              echo "Pushed."
+              exit 0
+            fi
+            echo "Push rejected (attempt $attempt) — rebasing on latest and retrying."
+            git pull --rebase --autostash || true
+            sleep $(( attempt * 5 ))
+          done
+          echo "Could not push after 5 attempts." >&2
+          exit 1

@@ -4,6 +4,11 @@ name: Live score watcher
 # few minutes and commits each game's score + hype rating the moment it goes
 # Final — stopping on its own once the whole slate is done. GitHub can start a
 # scheduled run late, but the watcher simply catches up whatever has finished.
+#
+# When this workflow completes, it triggers "Update NBA Schedule", which in turn
+# triggers "Update Excitement Ratings". The backstops therefore run when the
+# night's data is actually complete, instead of at a guessed clock time that
+# drifts every time the US or Greece changes its clocks.
 on:
   schedule:
     - cron: "0 3 * * *"          # ~03:00 Greek — just before the earliest finals
@@ -13,9 +18,12 @@ on:
 permissions:
   contents: write
 
-# Never let two data jobs push at the same time (shared with the backstops).
+# Only one watcher at a time. The morning backstops deliberately have their OWN
+# groups now: when they shared this one, a watcher still running at 09:09 left
+# them pending, and GitHub cancels a pending run as soon as another run joins
+# the same group — which is why the backstops silently never ran.
 concurrency:
-  group: data-updates
+  group: live-watch
   cancel-in-progress: false
 
 jobs:
@@ -37,10 +45,16 @@ jobs:
           # timer. It should rarely bite now that the watcher stops as soon as
           # nothing is live or about to tip (see live_update.py PENDING).
           MAX_MINUTES: "330"
+          # Stop after this many consecutive passes where we could not get a
+          # usable PENDING count (ESPN unreachable, or the script crashed).
+          # 6 x 300s = 30 minutes. Without this, a dead ESPN kept the watcher
+          # looping for the full 5.5 hours for nothing.
+          MAX_BAD_PASSES: "6"
         run: |
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           start=$(date +%s)
+          bad=0
           while : ; do
             out="$(python scripts/live_update.py || true)"
             echo "$out"
@@ -53,14 +67,42 @@ jobs:
               echo "No changes this pass."
             else
               git commit -m "Live update — scores & ratings"
-              git pull --rebase --autostash || true
-              git push
+              # Push with retry: the backstops no longer share a lock with this
+              # job, so a push can lose a race. Rebase and try again.
+              pushed=false
+              for attempt in 1 2 3 4 5; do
+                if git push; then pushed=true; break; fi
+                echo "Push rejected (attempt $attempt) — rebasing and retrying."
+                git pull --rebase --autostash || true
+                sleep $(( attempt * 5 ))
+              done
+              if [ "$pushed" != "true" ]; then
+                echo "WARNING: could not push this pass; will retry next pass."
+              fi
             fi
 
-            if [ "${pending:-0}" = "0" ]; then
-              echo "All of tonight's games are final — watcher done."
-              break
-            fi
+            # Decide whether to keep polling.
+            case "$pending" in
+              0)
+                echo "All of tonight's games are final — watcher done."
+                break
+                ;;
+              ''|unknown)
+                # Empty => live_update.py printed nothing (it crashed).
+                # unknown => ESPN was unreachable this pass.
+                bad=$(( bad + 1 ))
+                echo "No usable PENDING count (pass $bad of $MAX_BAD_PASSES)."
+                if [ "$bad" -ge "$MAX_BAD_PASSES" ]; then
+                  echo "ESPN unreachable / script failing for $bad consecutive passes — stopping."
+                  break
+                fi
+                ;;
+              *)
+                bad=0
+                echo "$pending game(s) still pending."
+                ;;
+            esac
+
             mins=$(( ( $(date +%s) - start ) / 60 ))
             if [ "$mins" -ge "${MAX_MINUTES}" ]; then
               echo "Hit max runtime — stopping."

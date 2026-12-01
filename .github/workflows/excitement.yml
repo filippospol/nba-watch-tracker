@@ -4,14 +4,24 @@ name: Update Excitement Ratings
 # once each morning to pick up any rating whose win-probability was published
 # late, and to fill gaps if the watcher was delayed.
 #
+# PRIMARY TRIGGER: it runs as soon as "Update NBA Schedule" finishes. That
+# GUARANTEES the ordering the old 20-minute gap only hoped for — a rebuilt
+# schedule.json is always in place before anything is re-rated.
+#
+# FALLBACK TRIGGER: a late-morning cron, in case the chain never fired.
+# Harmless if it already ran — the job just finds no changes and exits.
+#
 # It can also do a full re-score on demand: run it from the Actions tab
 # (workflow_dispatch) with a from_date and rebuild=true to wipe ratings.json and
 # re-rate the whole season from scratch — e.g. after a scoring-methodology change.
 on:
+  workflow_run:
+    workflows: ["Update NBA Schedule"]
+    types: [completed]
   schedule:
-    - cron: "29 9 * * *"         # 09:29 Greek — ~20 min after the schedule backstop (09:09),
-                                 # so a rebuilt schedule.json is in place before re-rating.
-                                 # Odd minute avoids GitHub's busy on-the-hour/half-hour slots.
+    - cron: "29 11 * * *"        # 11:29 Greek fallback, ~20 min after the
+                                 # schedule backstop's own fallback (11:09).
+                                 # Odd minute avoids GitHub's busy slots.
       timezone: "Europe/Athens"
   workflow_dispatch:
     inputs:
@@ -28,8 +38,12 @@ on:
 permissions:
   contents: write
 
+# Its OWN group — deliberately NOT shared with the live watcher or the schedule
+# backstop. Sharing "data-updates" with a 5.5-hour job is what silently killed
+# these runs: GitHub keeps at most one pending run per group and cancels it as
+# soon as another run joins, regardless of cancel-in-progress: false.
 concurrency:
-  group: data-updates
+  group: excitement-backstop
   cancel-in-progress: false
 
 jobs:
@@ -47,8 +61,9 @@ jobs:
           FROM_DATE: ${{ inputs.from_date }}
           REBUILD: ${{ inputs.rebuild }}
         run: |
-          # On schedule runs both inputs are empty/false -> identical to the old
-          # no-arg behaviour, so the nightly backstop is unchanged.
+          # On workflow_run and schedule runs the inputs context is empty, so
+          # both vars are blank -> identical to the old no-arg behaviour. The
+          # rebuild/backfill path only ever happens on a manual dispatch.
           if [ "$REBUILD" = "true" ]; then
             echo "Rebuild requested: removing ratings.json so all games re-score."
             rm -f ratings.json
@@ -67,8 +82,17 @@ jobs:
           git add ratings.json
           if git diff --cached --quiet; then
             echo "No ratings changes."
-          else
-            git commit -m "Update ratings.json"
-            git pull --rebase --autostash
-            git push
+            exit 0
           fi
+          git commit -m "Update ratings.json"
+          for attempt in 1 2 3 4 5; do
+            if git push; then
+              echo "Pushed."
+              exit 0
+            fi
+            echo "Push rejected (attempt $attempt) — rebasing on latest and retrying."
+            git pull --rebase --autostash || true
+            sleep $(( attempt * 5 ))
+          done
+          echo "Could not push after 5 attempts." >&2
+          exit 1

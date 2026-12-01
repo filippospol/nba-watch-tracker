@@ -3,19 +3,37 @@ name: Update NBA Schedule
 # Backstop only. The live watcher keeps scores current through the night; this
 # rebuilds the WHOLE season once each morning to catch schedule changes (new NBA
 # Cup games, postponements) and anything the watcher missed.
+#
+# PRIMARY TRIGGER: it runs as soon as "Live score watcher" finishes, whatever
+# the outcome. That is the moment the night's data is complete, so there is no
+# clock time to guess and nothing to re-tune when the US or Greece changes its
+# clocks. Typically ~09:10–10:40 Greek.
+#
+# FALLBACK TRIGGER: a late-morning cron, in case GitHub dropped the watcher's
+# own scheduled run so the chain never fired. Harmless if the chain already ran
+# — the job just finds no changes and exits.
 on:
+  workflow_run:
+    workflows: ["Live score watcher"]
+    types: [completed]
   schedule:
-    - cron: "9 9 * * *"          # 09:09 Greek — after the watcher has finished.
-                                 # Odd minute on purpose: GitHub's scheduler is busiest on the
-                                 # hour and half-hour, so :09 is less likely to be delayed.
+    - cron: "9 11 * * *"         # 11:09 Greek fallback. Odd minute on purpose:
+                                 # GitHub's scheduler is busiest on the hour and
+                                 # half-hour, so :09 is less likely to be delayed.
       timezone: "Europe/Athens"
   workflow_dispatch:
 
 permissions:
   contents: write
 
+# Its OWN group — deliberately NOT shared with the live watcher. When this
+# shared "data-updates" with a job that runs for up to 5.5 hours, this run sat
+# pending through the morning and was then cancelled the moment the excitement
+# backstop joined the same group (GitHub allows only one pending run per group,
+# and cancel-in-progress: false does not protect it). Push races are handled by
+# the retry loop below instead.
 concurrency:
-  group: data-updates
+  group: schedule-backstop
   cancel-in-progress: false
 
 jobs:
@@ -38,8 +56,17 @@ jobs:
           git add schedule.json
           if git diff --cached --quiet; then
             echo "No schedule changes."
-          else
-            git commit -m "Update schedule.json"
-            git pull --rebase --autostash
-            git push
+            exit 0
           fi
+          git commit -m "Update schedule.json"
+          for attempt in 1 2 3 4 5; do
+            if git push; then
+              echo "Pushed."
+              exit 0
+            fi
+            echo "Push rejected (attempt $attempt) — rebasing on latest and retrying."
+            git pull --rebase --autostash || true
+            sleep $(( attempt * 5 ))
+          done
+          echo "Could not push after 5 attempts." >&2
+          exit 1
