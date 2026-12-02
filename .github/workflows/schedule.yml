@@ -17,9 +17,16 @@ on:
     workflows: ["Live score watcher"]
     types: [completed]
   schedule:
-    - cron: "9 11 * * *"         # 11:09 Greek fallback. Odd minute on purpose:
-                                 # GitHub's scheduler is busiest on the hour and
-                                 # half-hour, so :09 is less likely to be delayed.
+    # Early-morning backstops. fetch_schedule.py rebuilds the whole season
+    # INCLUDING last night's final scores, so on a night when GitHub dropped the
+    # watcher entirely these runs alone bring the site fully up to date with no
+    # manual trigger. Two staggered ticks (both off the hour) in case one is
+    # dropped; both land before ~09:30 so you never have to kick it off yourself.
+    # Last West-coast finals land ~08:30 Greek, so 08:42 catches a normal night
+    # and 09:12 mops up any late/OT game.
+    - cron: "42 8 * * *"
+      timezone: "Europe/Athens"
+    - cron: "12 9 * * *"
       timezone: "Europe/Athens"
   workflow_dispatch:
 
