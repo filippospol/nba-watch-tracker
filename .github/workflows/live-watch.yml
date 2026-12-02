@@ -11,7 +11,19 @@ name: Live score watcher
 # drifts every time the US or Greece changes its clocks.
 on:
   schedule:
-    - cron: "0 3 * * *"          # ~03:00 Greek — just before the earliest finals
+    # Three staggered starts instead of one. GitHub's scheduler is "best effort"
+    # and most likely to DROP a run at the top of the hour — exactly where the
+    # old single "0 3" trigger sat, so a dropped 03:00 tick meant the whole night
+    # (and the morning chain that depends on it) never ran. Now if 03:07 is
+    # dropped, 04:07 or 05:07 starts the watcher instead. The concurrency group
+    # below means a later start that finds the watcher already running is simply
+    # skipped — so these extra entries are free insurance, never a double run.
+    # All three are deliberately off the hour and half-hour.
+    - cron: "7 3 * * *"
+      timezone: "Europe/Athens"
+    - cron: "7 4 * * *"
+      timezone: "Europe/Athens"
+    - cron: "7 5 * * *"
       timezone: "Europe/Athens"
   workflow_dispatch:             # also start it by hand from the Actions tab
 
