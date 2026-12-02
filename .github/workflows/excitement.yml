@@ -19,9 +19,11 @@ on:
     workflows: ["Update NBA Schedule"]
     types: [completed]
   schedule:
-    - cron: "29 11 * * *"        # 11:29 Greek fallback, ~20 min after the
-                                 # schedule backstop's own fallback (11:09).
-                                 # Odd minute avoids GitHub's busy slots.
+    # Late net, after the schedule backstop's last tick (09:12 Greek). It also
+    # runs automatically right after "Update NBA Schedule" via the workflow_run
+    # trigger above, so this cron only matters if that chain never fired.
+    # Deliberately off the hour and half-hour.
+    - cron: "32 9 * * *"
       timezone: "Europe/Athens"
   workflow_dispatch:
     inputs:
