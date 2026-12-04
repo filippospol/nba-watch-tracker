@@ -1,0 +1,84 @@
+name: Tracker update
+
+# Keeps the site current by doing ONE fast pass — rebuild the schedule (which
+# writes last night's final scores) and re-rate the finished games — then commit.
+# No polling loop, so it finishes in seconds and can never hang.
+#
+# WHY SO MANY SCHEDULED TIMES:
+# GitHub's scheduled trigger is best-effort and, for this repo, badly throttled —
+# historically it fired a 03:00 job anywhere from 10:00 to 19:00, and lately drops
+# it entirely. GitHub seems willing to honour only about ONE scheduled run per day
+# here, at an unpredictable hour. So instead of betting on a single morning time,
+# we lay down trigger times across the whole day: whichever one GitHub actually
+# honours does the update, and every run is idempotent (if the site is already
+# current it finds no changes and exits), so the extra firings cost nothing.
+# Any firing after ~10:00 Greek catches last night's finished games.
+#
+# NOTE: this maximises the odds but cannot GUARANTEE a daily run — that depends on
+# GitHub's scheduler, which no workflow file can control. If days still get missed,
+# an external trigger (a free scheduler calling this workflow's dispatch API at a
+# fixed time) is the only thing that fires with certainty.
+on:
+  schedule:
+    - cron: "23 8 * * *"      # 08:23 Greek
+      timezone: "Europe/Athens"
+    - cron: "17 10 * * *"     # 10:17 Greek
+      timezone: "Europe/Athens"
+    - cron: "41 12 * * *"     # 12:41 Greek
+      timezone: "Europe/Athens"
+    - cron: "7 14 * * *"      # 14:07 Greek
+      timezone: "Europe/Athens"
+    - cron: "33 16 * * *"     # 16:33 Greek
+      timezone: "Europe/Athens"
+    - cron: "11 18 * * *"     # 18:11 Greek
+      timezone: "Europe/Athens"
+    - cron: "47 20 * * *"     # 20:47 Greek
+      timezone: "Europe/Athens"
+    - cron: "19 22 * * *"     # 22:19 Greek
+      timezone: "Europe/Athens"
+  workflow_dispatch:          # run it by hand any time from the Actions tab
+
+permissions:
+  contents: write
+
+concurrency:
+  group: morning-catchup
+  cancel-in-progress: false
+
+jobs:
+  catchup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Rebuild schedule (writes last night's final scores)
+        run: python scripts/fetch_schedule.py
+
+      - name: Re-rate finished games
+        run: python scripts/excitement.py
+
+      - name: Commit if anything changed
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add schedule.json ratings.json
+          if git diff --cached --quiet; then
+            echo "Already up to date — nothing to commit."
+            exit 0
+          fi
+          git commit -m "Morning catch-up — scores & ratings"
+          for attempt in 1 2 3 4 5; do
+            if git push; then
+              echo "Pushed."
+              exit 0
+            fi
+            echo "Push rejected (attempt $attempt) — rebasing on latest and retrying."
+            git pull --rebase --autostash || true
+            sleep $(( attempt * 5 ))
+          done
+          echo "Could not push after 5 attempts." >&2
+          exit 1
