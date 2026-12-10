@@ -3078,6 +3078,19 @@ function jumpToToday(){
 }
 
 /* ---------- team focus: a header + that team's whole-season schedule ---------- */
+/* Games that don't count toward the W-L record:
+   - the NBA Cup (in-season tournament) championship game, which sits mid-season
+     so it needs an explicit id (its UTC-date id, since a late ET tip rolls past
+     midnight UTC); update it each season.
+   - play-in + playoff games, which start after the regular season ends. */
+const CUP_FINAL_IDS = new Set(["2026-12-12_SAS@BOS"]);
+let _playoffStartMs=null;
+function countsForRecord(g){
+  if(_playoffStartMs===null) _playoffStartMs=etWallToUTCms("2027-04-13 00:00");
+  if(g.ms>=_playoffStartMs) return false;      // play-in + playoffs
+  if(CUP_FINAL_IDS.has(g.id)) return false;    // in-season tournament final
+  return true;
+}
 function teamStats(T){
   const now=Date.now();
   let total=0,w=0,l=0,watched=0,next=null;
@@ -3086,6 +3099,7 @@ function teamStats(T){
     total++;
     if(state.watched.has(g.id)) watched++;
     if(phase(g,now)==="final"){
+      if(!countsForRecord(g)){ continue; }      // excluded from the W-L record
       const s=scoreFor(g);
       if(s){ const win=(g.away===T)?s.as>s.hs:s.hs>s.as; if(win) w++; else l++; }
     }else if(!next && g.ms>now){ next=g; }
