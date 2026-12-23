@@ -176,9 +176,9 @@
   tr.lead td.team::before{content:""; display:inline-block; width:7px; height:7px; background:var(--accent2); margin:0 7px 1px 0}
 
   /* ===== additions: logos, scores, now-line, badges, chart, toast ===== */
-  :root{ --win:var(--fg); --chip:#efefef }
-  @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){ --chip:#222; color-scheme:dark } }
-  :root[data-theme="dark"]{ --chip:#222; color-scheme:dark }
+  :root{ --win:var(--fg); --chip:#efefef; --wl-win:#15863f; --wl-loss:var(--accent) }
+  @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){ --chip:#222; --wl-win:#3fcf6a; color-scheme:dark } }
+  :root[data-theme="dark"]{ --chip:#222; --wl-win:#3fcf6a; color-scheme:dark }
 
   .lg{width:20px; height:20px; flex:none; display:inline-block; vertical-align:middle; object-fit:contain}
   .lg.ab{display:inline-flex; align-items:center; justify-content:center; font-size:8px; font-weight:600; letter-spacing:.02em; background:var(--chip); color:var(--muted)}
@@ -197,6 +197,9 @@
   .score b{font-weight:600; color:var(--win)}
   .score .l{color:var(--muted)}
   .score .dash{color:var(--faint); padding:0 3px}
+  .score .wl{display:inline-block; font-size:10px; font-weight:700; line-height:1; padding:2px 4px; border:1px solid currentColor; margin-right:6px; letter-spacing:.03em; vertical-align:1px}
+  .score .wl.w{color:var(--wl-win)}
+  .score .wl.l{color:var(--wl-loss)}
   .reveal{font-size:11px; border:1px dashed var(--faint); color:var(--muted); padding:1px 7px; letter-spacing:.02em}
   .reveal:hover{color:var(--fg); border-color:var(--fg)}
   .score[data-hide]{cursor:pointer}
@@ -2985,7 +2988,16 @@ function scoreCell(g,ph){
     return `<span class="score"><button class="reveal" data-reveal="${g.id}" type="button" aria-label="Show final score">Score</button></span>`;
   const aw=s.as>s.hs, hw=s.hs>s.as;
   const hideAttr = state.hideScores ? ` data-hide="${g.id}" title="Tap to hide this score again"` : "";
-  return `<span class="score"${hideAttr}>${aw?`<b>${s.as}</b>`:`<span class="l">${s.as}</span>`}<span class="dash">–</span>${hw?`<b>${s.hs}</b>`:`<span class="l">${s.hs}</span>`}</span>`;
+  return `<span class="score"${hideAttr}>${wlBadge(g,s)}${aw?`<b>${s.as}</b>`:`<span class="l">${s.as}</span>`}<span class="dash">–</span>${hw?`<b>${s.hs}</b>`:`<span class="l">${s.hs}</span>`}</span>`;
+}
+/* W/L pill from the selected team's point of view. Only shown in the single-team
+   schedule view; the score itself is already gated by the spoiler shield above, so
+   this never leaks a result the score wouldn't. */
+function wlBadge(g,s){
+  const T=state.team;
+  if(!T || (g.away!==T && g.home!==T)) return "";
+  const win=(g.away===T)?s.as>s.hs:s.hs>s.as;
+  return `<span class="wl ${win?"w":"l"}" aria-label="${short(T)} ${win?"won":"lost"}" title="${short(T)} ${win?"won":"lost"}">${win?"W":"L"}</span>`;
 }
 const ldFmt={};
 function localDateLabel(ms,tz){ (ldFmt[tz]??=new Intl.DateTimeFormat("en-GB",{timeZone:tz,weekday:"short",day:"numeric",month:"short"})); return ldFmt[tz].format(new Date(ms)).replace(",",""); }
