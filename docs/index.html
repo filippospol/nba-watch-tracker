@@ -200,6 +200,8 @@
   .score .wl{display:inline-block; font-size:10px; font-weight:700; line-height:1; padding:2px 4px; border:1px solid currentColor; margin-right:6px; letter-spacing:.03em; vertical-align:1px}
   .score .wl.w{color:var(--wl-win)}
   .score .wl.l{color:var(--wl-loss)}
+  #team-rec .wl-up{color:var(--wl-win)}
+  #team-rec .wl-dn{color:var(--wl-loss)}
   .reveal{font-size:11px; border:1px dashed var(--faint); color:var(--muted); padding:1px 7px; letter-spacing:.02em}
   .reveal:hover{color:var(--fg); border-color:var(--fg)}
   .score[data-hide]{cursor:pointer}
@@ -3106,6 +3108,7 @@ function countsForRecord(g){
 function teamStats(T){
   const now=Date.now();
   let total=0,w=0,l=0,watched=0,next=null;
+  const res=[];                                 // win(true)/loss(false) of counted finals, in date order
   for(const g of viewGames()){
     if(g.away!==T && g.home!==T) continue;
     total++;
@@ -3113,14 +3116,28 @@ function teamStats(T){
     if(phase(g,now)==="final"){
       if(!countsForRecord(g)){ continue; }      // excluded from the W-L record
       const s=scoreFor(g);
-      if(s){ const win=(g.away===T)?s.as>s.hs:s.hs>s.as; if(win) w++; else l++; }
+      if(s){ const win=(g.away===T)?s.as>s.hs:s.hs>s.as; if(win) w++; else l++; res.push(win); }
     }else if(!next && g.ms>now){ next=g; }
   }
-  return {total,w,l,watched,next};
+  // current streak: the trailing run of same results (the most recent games)
+  let streak=null;
+  if(res.length){ const last=res[res.length-1]; let n=0; for(let i=res.length-1;i>=0 && res[i]===last;i--) n++; streak={win:last,n}; }
+  // last 10: W-L over the most recent 10 counted games (fewer early in the season)
+  const last10=res.slice(-10), l10w=last10.filter(x=>x).length;
+  const l10={w:l10w, l:last10.length-l10w, n:last10.length};
+  return {total,w,l,watched,next,streak,l10};
+}
+/* The revealed team stats line: record, current streak and last-10, shown together.
+   While Hide scores is on, the Record button stands in for all three. */
+function recLineHtml(st){
+  const rec=(st.w||st.l)?`${st.w}&ndash;${st.l}`:"&mdash;";
+  let out=`<b>${rec}</b> record`;
+  if(st.streak) out+=` &middot; <b class="${st.streak.win?"wl-up":"wl-dn"}">${st.streak.win?"W":"L"}${st.streak.n}</b> streak`;
+  if(st.l10.n) out+=` &middot; <b>${st.l10.w}&ndash;${st.l10.l}</b> L10`;
+  return out;
 }
 function teamHeaderHtml(T){
   const st=teamStats(T);
-  const rec=(st.w||st.l)?`${st.w}&ndash;${st.l}`:"&mdash;";
   const nxt=st.next
     ? `<div class="tnext">Next &middot; ${dayLabel(st.next.ms,state.region)} &middot; ${short(st.next.away)} @ ${short(st.next.home)} &middot; ${timeLabel(st.next.ms,state.region)}</div>`
     : `<div class="tnext">No upcoming games left this season</div>`;
@@ -3130,7 +3147,7 @@ function teamHeaderHtml(T){
       <div class="tname">${T}</div>
       <div class="tstat">${EAST.has(T)?"Eastern":"Western"} &middot; <span id="team-rec">${(state.hideScores && state.recShownFor!==T)
             ? `<button class="reveal" id="f-showrec" type="button" aria-label="Show ${esc(T)} record" title="Hidden while Hide scores is on">Record</button>`
-            : `<b>${rec}</b> record`}</span> &middot; <b id="team-watched">${st.watched}</b> of ${st.total} watched</div>
+            : recLineHtml(st)}</span> &middot; <b id="team-watched">${st.watched}</b> of ${st.total} watched</div>
     </div>
     <button class="tclear" id="f-clearteam" type="button">&times; All teams</button>
     ${nxt}
@@ -3255,7 +3272,7 @@ function renderList(){
   if(any) mountBlocks(v.querySelector("#gamelist"), blocks);
   if(fold) placeFold(v.querySelector("#gamelist"), fold);
   const sr=v.querySelector("#f-showrec");
-  if(sr) sr.onclick=()=>{ state.recShownFor=state.team; const box=v.querySelector("#team-rec"); if(box){ const st=teamStats(state.team); box.innerHTML=`<b>${(st.w||st.l)?`${st.w}&ndash;${st.l}`:"&mdash;"}</b> record`; } };
+  if(sr) sr.onclick=()=>{ state.recShownFor=state.team; const box=v.querySelector("#team-rec"); if(box) box.innerHTML=recLineHtml(teamStats(state.team)); };
   restoreStrips(v);
 }
 
