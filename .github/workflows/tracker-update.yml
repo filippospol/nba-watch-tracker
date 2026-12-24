@@ -53,11 +53,14 @@ jobs:
       - name: Re-rate finished games
         run: python scripts/excitement.py
 
+      - name: Refresh standings from ESPN
+        run: python scripts/fetch_standings.py || echo "Standings fetch failed; keeping the existing file."
+
       - name: Commit if anything changed
         run: |
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add schedule.json ratings.json
+          git add schedule.json ratings.json standings.json
           if git diff --cached --quiet; then
             echo "Already up to date — nothing to commit."
             exit 0
