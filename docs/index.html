@@ -205,8 +205,6 @@
   .score .wl.l{color:var(--wl-loss)}
   #team-rec .wl-up{color:var(--wl-win)}
   #team-rec .wl-dn{color:var(--wl-loss)}
-  /* Hide scores pinned outside the filter drawer, so it stays visible on phones */
-  .switch.pin{margin:2px 0}
   /* Standings tab */
   .standscope{display:inline-flex; border:1px solid var(--rule); border-radius:8px; overflow:hidden; margin:14px 0}
   .standscope button{background:none; border:0; color:var(--muted); font-size:12px; padding:7px 16px; min-height:40px; cursor:pointer}
@@ -246,6 +244,10 @@
   .switch[aria-checked="true"]{color:var(--fg)}
   .switch[aria-checked="true"] .trk{border-color:var(--fg)}
   .switch[aria-checked="true"] .trk::after{left:14px; background:var(--accent)}
+  /* Global view toggles under the tabs: Hide scores + Hype meter, on every tab */
+  .viewbar{display:flex; align-items:center; gap:18px; flex-wrap:wrap; padding:9px 0; border-bottom:1px solid var(--rule)}
+  .viewbar .vlabel{font-size:10px; letter-spacing:.07em; text-transform:uppercase; color:var(--faint)}
+  .viewbar .switch{min-height:28px}
   /* spoiler-light excitement meter on finished games (opt-in) */
   /* spoiler-light excitement — a half-gauge whose needle rises with the score */
   .hype{display:inline-flex; align-items:center; line-height:0; cursor:default; vertical-align:middle}
@@ -535,6 +537,12 @@
     <button data-view="calendar">Calendar</button>
     <button data-view="standings">Standings</button>
     <button data-view="stats">Stats</button>
+  </div>
+
+  <div class="viewbar" id="viewbar">
+    <span class="vlabel">View</span>
+    <button class="switch" id="g-spoil" type="button" role="switch" aria-checked="true"><span class="trk"></span>Hide scores</button>
+    <button class="switch" id="g-hype" type="button" role="switch" aria-checked="false" title="Show a spoiler-light excitement meter on finished games: how good a watch, never who won"><span class="trk"></span>Hype meter</button>
   </div>
 
   <div id="view"></div>
@@ -3270,18 +3278,15 @@ function renderList(){
   // On phones the filter row is collapsed behind one button (see .filterbar CSS):
   // it is secondary, and expanded it pushes the first game below the fold. It opens
   // itself whenever a filter is actually narrowing the list, so nothing hides silently.
-  // Hide scores sits outside the drawer, so the spoiler shield is always one tap away.
   const fActive=(state.wfilter!=="all"?1:0)+(state.team?1:0)+(state.search?1:0);
   const fOpen=!!state.filtersOpen || fActive>0;
   const filters=`<div class="filterbar${fOpen?" open":""}">
     <button class="filtoggle" id="f-toggle" type="button" aria-expanded="${fOpen}" aria-controls="f-panel">
       <span class="arr" aria-hidden="true">&#9656;</span>Filters${fActive?`<span class="fcount">${fActive}</span>`:""}
     </button>
-    <button class="switch pin" id="f-spoil" type="button" role="switch" aria-checked="${state.hideScores}"><span class="trk"></span>Hide scores</button>
     <div class="filters" id="f-panel">
       <span class="seg">${seg}</span>
       <input type="text" id="f-find" list="teamlist" placeholder="Jump to a team" aria-label="Jump to a team" value="${findVal}">${teamList}
-      <button class="switch" id="f-hype" type="button" role="switch" aria-checked="${state.showHype}" title="Show a spoiler-light excitement meter on finished games: how good a watch, never who won"><span class="trk"></span>Hype meter</button>
       <span class="grow"></span>
     </div>
   </div>`;
@@ -3357,8 +3362,6 @@ function renderList(){
   if(ft) ft.onclick=()=>{ state.filtersOpen=!state.filtersOpen; render(); };
   const clr=v.querySelector("#f-clearteam"); if(clr) clr.onclick=()=>{ state.team=""; render(); };
   const jt=v.querySelector("#f-today"); if(jt) jt.onclick=jumpToToday;
-  v.querySelector("#f-spoil").onclick=()=>{ state.hideScores=!state.hideScores; store.set("nba_hide_scores",state.hideScores); render(); prefsChanged(); };
-  v.querySelector("#f-hype").onclick=()=>{ state.showHype=!state.showHype; store.set("nba_hype",state.showHype); render(); prefsChanged(); };
   // Merged team-or-text box: an exact team name jumps to that team, anything else filters the list.
   const fi=v.querySelector("#f-find");
   if(fi) fi.oninput=e=>{
@@ -3877,6 +3880,13 @@ function render(){
   else renderStats();
   updateLatestBtn();
   syncTopbarH();
+  syncViewBar();
+}
+/* The global Hide scores + Hype switches live in the shell, so they are not re-rendered
+   with the view. Keep their pressed state in step with state after any change. */
+function syncViewBar(){
+  const sp=document.getElementById("g-spoil"); if(sp) sp.setAttribute("aria-checked", !!state.hideScores);
+  const hy=document.getElementById("g-hype"); if(hy) hy.setAttribute("aria-checked", !!state.showHype);
 }
 function setView(v){
   state.view=v;
@@ -3884,6 +3894,13 @@ function setView(v){
   render();
 }
 document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>setView(b.dataset.view));
+/* Global view toggles, wired once (they sit in the shell, not inside a rendered view). */
+(function wireViewBar(){
+  const sp=document.getElementById("g-spoil");
+  if(sp) sp.onclick=()=>{ state.hideScores=!state.hideScores; store.set("nba_hide_scores",state.hideScores); render(); prefsChanged(); };
+  const hy=document.getElementById("g-hype");
+  if(hy) hy.onclick=()=>{ state.showHype=!state.showHype; store.set("nba_hype",state.showHype); render(); prefsChanged(); };
+})();
 /* Preseason tab appears only while preseason is live; it hides once the regular season opens. */
 function preseasonLive(){
   if(_regStartMs===null) _regStartMs=etWallToUTCms("2026-10-20 00:00");
